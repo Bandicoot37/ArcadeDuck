@@ -2735,7 +2735,7 @@ games:
       - { role: "pcm_samples", region: "k054539", name: "420a02.3m", size: 0x80000, crc32: "0x2169c3c4", sha1: "6d525f10385791e19eb1897d18f0bab319640162" }
       - { role: "bios", region: "maincpu", name: "420b03.27p", size: 0x80000, crc32: "0xaab391b1", sha1: "bf9dc7c0c8168c22a4be266fe6a66d3738df916b" }
     media:
-      - { role: "harddisk", type: "chd_hard_disk", name: "420uaa04", sha1: "67cb1418fc0de2a89fc61847dc9efb9f1bebb347" }
+      - { role: "harddisk", type: "chd_hard_disk", name: "420uaa04", sha1: "927729e6936e0163910eb234531536200c0ebf96" }
     persistentStorage:
       - { id: "eeprom", type: "eeprom_93c46_16", size: 0x80 }
 
