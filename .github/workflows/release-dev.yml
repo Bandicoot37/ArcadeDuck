@@ -50,10 +50,6 @@ jobs:
           cd artifacts
           test -s arcadeduck-windows-x64-release.zip
           test -s arcadeduck-windows-x64-release-symbols.zip
-          test -s arcadeduck-linux-x64-release.AppImage
-          test -s arcadeduck-linux-x64-release.flatpak
-          sha256sum -c arcadeduck-linux-x64-release.AppImage.sha256
-          sha256sum -c arcadeduck-linux-x64-release.flatpak.sha256
 
       - name: Publish rolling release
         shell: bash
@@ -76,7 +72,5 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
             artifacts/arcadeduck-windows-x64-release.zip \
             artifacts/arcadeduck-windows-x64-release-symbols.zip \
-            artifacts/arcadeduck-linux-x64-release.AppImage \
-            artifacts/arcadeduck-linux-x64-release.flatpak \
             --target "$REVISION" --title "$TITLE" --generate-notes \
             --prerelease --latest=false
