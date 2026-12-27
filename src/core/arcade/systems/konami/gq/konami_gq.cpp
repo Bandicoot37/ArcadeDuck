@@ -58,6 +58,17 @@ struct GQRuntimeState
   std::array<u32, 3> buttons = {{0xffffffff, 0xffffffff, 0xffffffff}};
   std::array<u32, 2> gq_output_registers = {};
   std::array<bool, 2> gq_output_register_valid = {};
+  struct CryptKillerPlayerState
+  {
+    u8 previous_life = 0;
+    u8 previous_ammo = 0;
+    u8 recoil_frames = 0;
+    u8 recoil_rest = 0;
+    u8 damage_frames = 0;
+    bool has_sample = false;
+  };
+  std::array<CryptKillerPlayerState, 3> cryptklr_players = {};
+  u32 cryptklr_boot_frames = 0;
   std::array<float, 3> lightgun_normalized_x = {{0.5f, 0.5f, 0.5f}};
   std::array<float, 3> lightgun_normalized_y = {{0.5f, 0.5f, 0.5f}};
   bool test_pressed = false;
@@ -84,6 +95,23 @@ static void ResetGQCabinetIO(GQRuntimeState& runtime)
   std::lock_guard<std::mutex> lock(s_lightgun_mutex);
   runtime.lightgun_normalized_x = {{0.5f, 0.5f, 0.5f}};
   runtime.lightgun_normalized_y = {{0.5f, 0.5f, 0.5f}};
+}
+
+static void ResetCryptKillerOutputMonitor(GQRuntimeState& runtime)
+{
+  runtime.cryptklr_boot_frames = 0;
+  runtime.cryptklr_players = {};
+  if (runtime.set_name == "cryptklr")
+  {
+    for (u32 player = 1; player <= 3; player++)
+    {
+      const std::string prefix = "p" + std::to_string(player) + "_";
+      Arcade::Output::SetValue(prefix + "recoil", 0, "Crypt Killer recoil");
+      Arcade::Output::SetValue(prefix + "damage", 0, "Crypt Killer damage");
+      Arcade::Output::SetValue(prefix + "life", 0, "Crypt Killer lives");
+      Arcade::Output::SetValue(prefix + "ammo", 0, "Crypt Killer ammunition");
+    }
+  }
 }
 
 static u16 GetGQLightgunX(GQRuntimeState& runtime, u32 player)
@@ -248,6 +276,76 @@ bool InitializeGQ(const BIOS::Image& bios, GQLoadedContent content, std::string_
   return true;
 }
 
+void ProcessGQFrame()
+{
+  if (!s_gq_runtime || !s_gq_runtime->active || s_gq_runtime->set_name != "cryptklr")
+    return;
+
+  // Match the supplied Lua's 70-second startup guard at Crypt Killer's 59.825 Hz.
+  GQRuntimeState& runtime = *s_gq_runtime;
+  runtime.cryptklr_boot_frames++;
+  constexpr u32 BOOT_FRAMES = 4188;
+  constexpr u32 STATUS = 0x002377c8;
+  constexpr u32 LIFE = 0x002377cc;
+  constexpr u32 AMMO = 0x002377d3;
+  constexpr u32 STRIDE = 0x58;
+  constexpr u32 RECOIL_ON = 3;
+  constexpr u32 RECOIL_OFF = 2;
+  constexpr u32 DAMAGE_ON = 20;
+
+  if (!Bus::g_unprotected_ram || Bus::g_ram_size <= AMMO + (2 * STRIDE))
+    return;
+
+  const bool ready = runtime.cryptklr_boot_frames >= BOOT_FRAMES;
+  for (u32 player = 0; player < runtime.cryptklr_players.size(); player++)
+  {
+    GQRuntimeState::CryptKillerPlayerState& state = runtime.cryptklr_players[player];
+    const u32 offset = player * STRIDE;
+    const bool active = ready && Bus::g_unprotected_ram[STATUS + offset] == 1;
+    u8 life = 0;
+    u8 ammo = 0;
+
+    if (active)
+    {
+      life = Bus::g_unprotected_ram[LIFE + offset];
+      ammo = Bus::g_unprotected_ram[AMMO + offset];
+      if (state.has_sample && ammo < state.previous_ammo)
+        state.recoil_frames = RECOIL_ON;
+      if (state.has_sample && life < state.previous_life)
+        state.damage_frames = DAMAGE_ON;
+      state.previous_ammo = ammo;
+      state.previous_life = life;
+      state.has_sample = true;
+    }
+    else
+    {
+      state.has_sample = false;
+      state.recoil_frames = 0;
+      state.recoil_rest = 0;
+      state.damage_frames = 0;
+    }
+
+    s32 recoil = 0;
+    if (state.recoil_rest > 0)
+      state.recoil_rest--;
+    else if (state.recoil_frames > 0)
+    {
+      recoil = 1;
+      state.recoil_frames--;
+      if (state.recoil_frames == 0)
+        state.recoil_rest = RECOIL_OFF;
+    }
+
+    const std::string prefix = "p" + std::to_string(player + 1) + "_";
+    Arcade::Output::SetValue(prefix + "recoil", recoil, "Crypt Killer recoil");
+    Arcade::Output::SetValue(prefix + "damage", state.damage_frames > 0 ? 1 : 0, "Crypt Killer damage");
+    if (state.damage_frames > 0)
+      state.damage_frames--;
+    Arcade::Output::SetValue(prefix + "life", life, "Crypt Killer lives");
+    Arcade::Output::SetValue(prefix + "ammo", ammo, "Crypt Killer ammunition");
+  }
+}
+
 void ResetGQ()
 {
   if (!s_gq_runtime || !s_gq_runtime->active)
@@ -259,6 +357,7 @@ void ResetGQ()
   KonamiGQSoundCPU::Reset();
   KonamiGQScsi::Reset();
   ResetGQCabinetIO(*s_gq_runtime);
+  ResetCryptKillerOutputMonitor(*s_gq_runtime);
   VERBOSE_LOG("KonamiGQ.Lifecycle reset canonical_set='{}'", s_gq_runtime->set_name);
 }
 
@@ -266,6 +365,7 @@ void ShutdownGQ()
 {
   if (s_gq_runtime)
   {
+    ResetCryptKillerOutputMonitor(*s_gq_runtime);
     KonamiGQScsi::Shutdown();
     KonamiGQSoundCPU::Shutdown();
     KonamiGQPCM::Shutdown();
@@ -317,8 +417,9 @@ bool DoGQState(StateWrapper& sw)
   sw.DoArray(r.gq_output_registers.data(), r.gq_output_registers.size());
   if (sw.IsReading())
   {
-    // Republish lamps from the next game write.
+    // Republish lamps from the next game write and restart transient cabinet outputs.
     r.gq_output_register_valid = {};
+    ResetCryptKillerOutputMonitor(r);
   }
 
   return !sw.HasError();
