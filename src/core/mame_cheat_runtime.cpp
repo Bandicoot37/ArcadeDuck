@@ -6,12 +6,15 @@
 #include "cpu_core.h"
 
 #include "common/error.h"
+#include "common/log.h"
 
 #include <algorithm>
 #include <limits>
 #include <utility>
 
 namespace MAMECheats {
+
+Log_SetChannel(MAMECheats);
 
 namespace {
 
