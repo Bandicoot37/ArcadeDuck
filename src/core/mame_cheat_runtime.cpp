@@ -439,6 +439,7 @@ struct RuntimeEntry::Impl
   ScriptState state = ScriptState::Off;
   ActivationResult activation_result = ActivationResult::None;
   bool valid = false;
+  bool logged_run_start = false;
   std::string compile_error;
   std::string runtime_error;
 };
@@ -596,7 +597,17 @@ bool RuntimeEntry::SelectNextState()
 void RuntimeEntry::FrameUpdate()
 {
   if (m_impl->valid && m_impl->state == ScriptState::Run)
+  {
+    if (!m_impl->logged_run_start)
+    {
+      m_impl->logged_run_start = true;
+      const RuntimeScript* run_script = m_impl->GetScript(ScriptState::Run);
+      INFO_LOG("MAME cheat '{}' entered RUN state; run_entries={} enabled={}.",
+               m_impl->source.description, run_script ? run_script->entries.size() : 0,
+               m_impl->manager->IsEnabled());
+    }
     m_impl->ExecuteScript(ScriptState::Run);
+  }
 }
 
 void RuntimeEntry::ExecuteOffScript()
