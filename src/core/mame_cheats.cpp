@@ -617,13 +617,27 @@ bool ParseScriptEntry(const XMLNode& node, ScriptEntry* entry, Error* error, std
   }
 
   entry->type = ScriptEntryType::Output;
-  const std::string* format = node.GetAttribute("format");
-  if (!format || format->empty())
+  const std::string* output_name = node.GetAttribute("name");
+  if (output_name)
   {
-    Error::SetStringFmt(error, "{}({}): missing format in output tag", filename, node.line);
+    if (output_name->empty() ||
+        !std::all_of(output_name->begin(), output_name->end(),
+                     [](unsigned char ch) { return std::isalnum(ch) != 0 || ch == '_'; }))
+    {
+      Error::SetStringFmt(error, "{}({}): invalid cabinet output name '{}'", filename, node.line, *output_name);
+      return false;
+    }
+    entry->output_name = *output_name;
+  }
+
+  const std::string* format = node.GetAttribute("format");
+  if (format)
+    entry->format = *format;
+  if (entry->output_name.empty() && entry->format.empty())
+  {
+    Error::SetStringFmt(error, "{}({}): output requires either a format or a cabinet output name", filename, node.line);
     return false;
   }
-  entry->format = *format;
 
   if (!ParseS32Attribute(node, "line", 0, &entry->line, error, filename))
     return false;
@@ -656,6 +670,19 @@ bool ParseScriptEntry(const XMLNode& node, ScriptEntry* entry, Error* error, std
     if (!ParseU32Attribute(child, "count", 1, &argument.count, error, filename))
       return false;
     entry->arguments.push_back(std::move(argument));
+  }
+
+  if (!entry->output_name.empty())
+  {
+    u32 provided = 0;
+    for (const OutputArgument& argument : entry->arguments)
+      provided += argument.count;
+    if (provided != 1)
+    {
+      Error::SetStringFmt(error, "{}({}): named cabinet output requires exactly one argument", filename, node.line);
+      return false;
+    }
+    return true;
   }
 
   return ValidateOutputFormat(*entry, error, filename, node.line);
