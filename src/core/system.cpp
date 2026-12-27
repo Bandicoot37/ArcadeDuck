@@ -4418,7 +4418,7 @@ void System::LoadMAMECheats()
   if (s_game_settings_interface)
   {
     const std::regex read_pattern(R"(read_u32\s*\(\s*0x([0-9a-fA-F]+)\s*\)\s*==\s*0x([0-9a-fA-F]+))");
-    const std::regex write_pattern(R"(write_u32\s*\(\s*0x([0-9a-fA-F]+)\s*,\s*0x?([0-9a-fA-F]+)\s*\))");
+    const std::regex write_pattern(R"(write_u32\s*\(\s*(?:0[xX])?([0-9a-fA-F]+)\s*,\s*(?:0[xX])?([0-9a-fA-F]+)\s*\))");
     const std::regex notifier_pattern(R"(add_machine_frame_notifier|register_frame_done)");
     for (u32 script_index = 0; script_index < 16; script_index++)
     {
