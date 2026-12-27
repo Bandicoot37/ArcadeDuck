@@ -4,6 +4,7 @@
 #include "settingswindow.h"
 
 #include <QtCore/QFileInfo>
+#include <QtCore/QSignalBlocker>
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
@@ -59,6 +60,8 @@ GameScriptsWidget::GameScriptsWidget(SettingsWindow* dialog, const std::string& 
 
 void GameScriptsWidget::loadScripts()
 {
+  // Avoid itemChanged callbacks while restoring persisted entries.
+  const QSignalBlocker blocker(m_scripts);
   m_scripts->clear();
   INISettingsInterface* settings = m_dialog->getSettingsInterface();
   if (!settings)
