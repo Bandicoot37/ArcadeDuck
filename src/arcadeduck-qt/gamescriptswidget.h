@@ -11,11 +11,10 @@ class SettingsWindow;
 
 class GameScriptsWidget final : public QWidget
 {
-  Q_OBJECT
 public:
   GameScriptsWidget(SettingsWindow* dialog, const std::string& game_id, QWidget* parent = nullptr);
 
-private Q_SLOTS:
+private:
   void addScript();
   void removeScript();
   void scriptItemChanged(class QListWidgetItem* item);
