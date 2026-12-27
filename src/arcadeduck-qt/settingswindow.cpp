@@ -16,6 +16,7 @@
 #include "foldersettingswidget.h"
 #include "gamelistsettingswidget.h"
 #include "gamesummarywidget.h"
+#include "gamescriptswidget.h"
 #include "graphicssettingswidget.h"
 #include "interfacesettingswidget.h"
 #include "inputbindingwidgets.h"
