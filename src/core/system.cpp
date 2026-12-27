@@ -92,6 +92,7 @@
 #include <fstream>
 #include <limits>
 #include <numeric>
+#include <regex>
 #include <string_view>
 #include <thread>
 #include <vector>
@@ -4397,19 +4398,110 @@ void System::LoadMAMECheats()
   Error error;
   const MAMECheats::PackageLoadStatus status =
     MAMECheats::LoadForGame(EmuFolders::Cheats, arcade_game->id, arcade_game->parent, &list, &load_info, &error);
-  if (status == MAMECheats::PackageLoadStatus::NotFound)
-  {
-    VERBOSE_LOG("No MAME cheat package entry found for '{}'.", arcade_game->id);
-    return;
-  }
   if (status == MAMECheats::PackageLoadStatus::Error)
   {
     ERROR_LOG("Failed to load MAME cheats for '{}': {}", arcade_game->id, error.GetDescription());
     return;
   }
+  if (status == MAMECheats::PackageLoadStatus::NotFound)
+    VERBOSE_LOG("No MAME cheat package entry found for '{}'.", arcade_game->id);
+
+  // Per-game Lua support, first compatibility target: the safe, declarative memory-patch
+  // subset used by the supplied Ghoul Panic no-flash script. We deliberately reject general
+  // Lua instead of pretending to execute arbitrary Lua without an interpreter.
+  if (s_game_settings_interface)
+  {
+    const std::regex read_pattern(R"(read_u32\s*\(\s*0x([0-9a-fA-F]+)\s*\)\s*==\s*0x([0-9a-fA-F]+))");
+    const std::regex write_pattern(R"(write_u32\s*\(\s*0x([0-9a-fA-F]+)\s*,\s*0x?([0-9a-fA-F]+)\s*\))");
+    const std::regex notifier_pattern(R"(add_machine_frame_notifier|register_frame_done)");
+    for (u32 script_index = 0; script_index < 16; script_index++)
+    {
+      const std::string path_key = fmt::format("Script{}Path", script_index);
+      const std::string enabled_key = fmt::format("Script{}Enabled", script_index);
+      std::string script_path;
+      if (!s_game_settings_interface->GetBoolValue("Scripts", enabled_key.c_str(), false) ||
+          !s_game_settings_interface->GetStringValue("Scripts", path_key.c_str(), &script_path) ||
+          script_path.empty())
+        continue;
+
+      std::ifstream script_file(script_path, std::ios::binary);
+      if (!script_file)
+      {
+        WARNING_LOG("Per-game script '{}' could not be opened.", script_path);
+        continue;
+      }
+      const std::string source((std::istreambuf_iterator<char>(script_file)), std::istreambuf_iterator<char>());
+      if (!std::regex_search(source, notifier_pattern))
+      {
+        WARNING_LOG("Per-game script '{}' is not in the supported frame-notifier Lua subset.", script_path);
+        continue;
+      }
+
+      std::vector<std::pair<u32, u32>> checks;
+      for (std::sregex_iterator it(source.begin(), source.end(), read_pattern), end; it != end; ++it)
+      {
+        try
+        {
+          checks.emplace_back(static_cast<u32>(std::stoul((*it)[1].str(), nullptr, 16)),
+                              static_cast<u32>(std::stoul((*it)[2].str(), nullptr, 16)));
+        }
+        catch (...)
+        {
+          checks.clear();
+          break;
+        }
+      }
+
+      std::smatch write_match;
+      if (checks.size() != 2 || !std::regex_search(source, write_match, write_pattern))
+      {
+        WARNING_LOG("Per-game Lua script '{}' was rejected: expected exactly two read_u32 checks and one write_u32.", script_path);
+        continue;
+      }
+
+      u32 write_address = 0;
+      u32 write_value = 0;
+      try
+      {
+        write_address = static_cast<u32>(std::stoul(write_match[1].str(), nullptr, 16));
+        write_value = static_cast<u32>(std::stoul(write_match[2].str(), nullptr, 16));
+      }
+      catch (...)
+      {
+        WARNING_LOG("Per-game Lua script '{}' contains an invalid address or value.", script_path);
+        continue;
+      }
+
+      MAMECheats::Entry entry;
+      entry.description = fmt::format("Lua: {}", Path::GetFileName(script_path));
+      entry.comment = "Translated from the supported frame-notifier memory-patch subset.";
+      MAMECheats::Script run_script;
+      run_script.state = MAMECheats::ScriptState::Run;
+      MAMECheats::ScriptEntry action;
+      action.type = MAMECheats::ScriptEntryType::Action;
+      action.condition = fmt::format(
+        "maincpu.pd@0x{:x} == 0x{:x} && maincpu.pd@0x{:x} == 0x{:x}",
+        checks[0].first, checks[0].second, checks[1].first, checks[1].second);
+      action.expression = fmt::format("maincpu.pd@0x{:x} = 0x{:x}", write_address, write_value);
+      run_script.entries.push_back(std::move(action));
+      entry.scripts[static_cast<size_t>(MAMECheats::ScriptState::Run)] = std::move(run_script);
+      list.GetEntries().push_back(std::move(entry));
+      INFO_LOG("Loaded per-game Lua memory-patch script '{}' as a frame cheat.", script_path);
+    }
+  }
+
+  if (list.GetEntryCount() == 0)
+    return;
 
   s_mame_cheat_runtime = std::make_unique<MAMECheats::RuntimeList>();
   s_mame_cheat_runtime->Initialize(list, &s_mame_cheat_memory);
+  // Auto-enable only scripts translated from the per-game Scripts tab; package cheats remain opt-in.
+  for (u32 i = 0; i < s_mame_cheat_runtime->GetEntryCount(); i++)
+  {
+    const MAMECheats::RuntimeEntry& entry = s_mame_cheat_runtime->GetEntry(i);
+    if (entry.GetSource().description.rfind("Lua: ", 0) == 0 && entry.IsValid())
+      s_mame_cheat_runtime->GetEntry(i).SelectNextState();
+  }
 
   u32 invalid_entries = 0;
   for (u32 i = 0; i < s_mame_cheat_runtime->GetEntryCount(); i++)
