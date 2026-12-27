@@ -88,6 +88,8 @@ set(SRCS
   gamesummarywidget.cpp
   gamesummarywidget.h
   gamesummarywidget.ui
+  gamescriptswidget.cpp
+  gamescriptswidget.h
   graphicssettingswidget.cpp
   graphicssettingswidget.h
   graphicssettingswidget.ui
