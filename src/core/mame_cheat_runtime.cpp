@@ -141,6 +141,10 @@ struct RuntimeScriptEntry
   Expression expression;
   std::string format;
   std::string output_name;
+  bool condition_logged_true = false;
+  bool condition_logged_error = false;
+  bool argument_logged_value = false;
+  bool argument_logged_error = false;
   s32 line = 0;
   OutputAlignment alignment = OutputAlignment::Left;
   std::vector<RuntimeOutputArgument> arguments;
@@ -270,10 +274,25 @@ struct RuntimeEntry::Impl
       {
         Error error;
         u64 result = 0;
-        if (!entry.condition.Execute(&result, &error))
+        const bool condition_ok = entry.condition.Execute(&result, &error);
+        if (!condition_ok)
         {
           SetFirstError(&runtime_error, error);
+          if (entry.type == ScriptEntryType::Output && !entry.output_name.empty() &&
+              !entry.condition_logged_error)
+          {
+            entry.condition_logged_error = true;
+            WARNING_LOG("MAME cheat XML output '{}' condition evaluation failed at frame {}: '{}'.",
+                        entry.output_name, manager->GetFrame(), error.GetDescription());
+          }
           continue;
+        }
+        if (entry.type == ScriptEntryType::Output && !entry.output_name.empty() &&
+            !entry.condition_logged_true && result)
+        {
+          entry.condition_logged_true = true;
+          INFO_LOG("MAME cheat XML output '{}' condition became TRUE at frame {} (condition='{}').",
+                   entry.output_name, manager->GetFrame(), entry.condition.GetSource());
         }
         if (!result)
           continue;
@@ -306,7 +325,21 @@ struct RuntimeEntry::Impl
           Error error;
           u64 value = 0;
           if (!argument.expression.Execute(&value, &error))
+          {
             SetFirstError(&runtime_error, error);
+            if (!entry.output_name.empty() && !entry.argument_logged_error)
+            {
+              entry.argument_logged_error = true;
+              WARNING_LOG("MAME cheat XML output '{}' argument evaluation failed at frame {}: '{}'.",
+                          entry.output_name, manager->GetFrame(), error.GetDescription());
+            }
+          }
+          else if (!entry.output_name.empty() && !entry.argument_logged_value)
+          {
+            entry.argument_logged_value = true;
+            INFO_LOG("MAME cheat XML output '{}' first argument value={} at frame {}.",
+                     entry.output_name, value, manager->GetFrame());
+          }
           output.arguments[output.argument_count++] = value;
         }
       }
