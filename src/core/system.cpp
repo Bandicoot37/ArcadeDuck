@@ -83,6 +83,7 @@
 #include "xxhash.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cstring>
 #include <cctype>
 #include <cinttypes>
@@ -4440,16 +4441,21 @@ void System::LoadMAMECheats()
       std::vector<std::pair<u32, u32>> checks;
       for (std::sregex_iterator it(source.begin(), source.end(), read_pattern), end; it != end; ++it)
       {
-        try
-        {
-          checks.emplace_back(static_cast<u32>(std::stoul((*it)[1].str(), nullptr, 16)),
-                              static_cast<u32>(std::stoul((*it)[2].str(), nullptr, 16)));
-        }
-        catch (...)
+        u32 check_address = 0;
+        u32 check_value = 0;
+        const std::string address_text = (*it)[1].str();
+        const std::string value_text = (*it)[2].str();
+        const auto address_result = std::from_chars(address_text.data(), address_text.data() + address_text.size(),
+                                                     check_address, 16);
+        const auto value_result = std::from_chars(value_text.data(), value_text.data() + value_text.size(),
+                                                   check_value, 16);
+        if (address_result.ec != std::errc{} || address_result.ptr != address_text.data() + address_text.size() ||
+            value_result.ec != std::errc{} || value_result.ptr != value_text.data() + value_text.size())
         {
           checks.clear();
           break;
         }
+        checks.emplace_back(check_address, check_value);
       }
 
       std::smatch write_match;
@@ -4461,12 +4467,18 @@ void System::LoadMAMECheats()
 
       u32 write_address = 0;
       u32 write_value = 0;
-      try
-      {
-        write_address = static_cast<u32>(std::stoul(write_match[1].str(), nullptr, 16));
-        write_value = static_cast<u32>(std::stoul(write_match[2].str(), nullptr, 16));
-      }
-      catch (...)
+      const std::string write_address_text = write_match[1].str();
+      const std::string write_value_text = write_match[2].str();
+      const auto write_address_result =
+        std::from_chars(write_address_text.data(), write_address_text.data() + write_address_text.size(),
+                        write_address, 16);
+      const auto write_value_result =
+        std::from_chars(write_value_text.data(), write_value_text.data() + write_value_text.size(),
+                        write_value, 16);
+      if (write_address_result.ec != std::errc{} ||
+          write_address_result.ptr != write_address_text.data() + write_address_text.size() ||
+          write_value_result.ec != std::errc{} ||
+          write_value_result.ptr != write_value_text.data() + write_value_text.size())
       {
         WARNING_LOG("Per-game Lua script '{}' contains an invalid address or value.", script_path);
         continue;
