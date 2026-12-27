@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Per-game script configuration UI. Scripts are not executed until a runtime host is connected.
+// Per-game script configuration UI. Supported Ghoul Panic frame-patch Lua subset is translated by the core runtime.
 #include "gamescriptswidget.h"
 #include "settingswindow.h"
 
@@ -31,7 +31,7 @@ GameScriptsWidget::GameScriptsWidget(SettingsWindow* dialog, const std::string& 
   auto* layout = new QVBoxLayout(this);
   auto* description = new QLabel(
     tr("Scripts are stored separately for this game. Enabled scripts will be associated with this game only. "
-       "Execution requires a compatible scripting runtime; this build currently provides script management only."),
+       "This build currently supports a limited frame-based memory-patch Lua subset. Check the log for load, memory-read, and write diagnostics."),
     this);
   description->setWordWrap(true);
   layout->addWidget(description);
