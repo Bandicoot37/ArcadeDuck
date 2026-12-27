@@ -50,8 +50,19 @@ u64 MainCPUMemoryAccess::Read(std::string_view name, ExpressionMemorySpace space
     }
     case 4:
     {
-      u32 value;
-      return CPU::SafeReadMemoryWord(address, &value) ? value : ReadFailureValue(size);
+      u32 value = 0;
+      const bool success = CPU::SafeReadMemoryWord(address, &value);
+      if (address == 0x80341BE4u || address == 0x80341BE8u)
+      {
+        static u32 diagnostic_reads = 0;
+        if (diagnostic_reads < 32)
+        {
+          INFO_LOG("Ghoul Panic script diagnostic: read maincpu[0x{:08X}] -> {}0x{:08X}",
+                   address, success ? "" : "FAILED/", value);
+          diagnostic_reads++;
+        }
+      }
+      return success ? value : ReadFailureValue(size);
     }
     case 8:
     {
@@ -82,8 +93,15 @@ void MainCPUMemoryAccess::Write(std::string_view name, ExpressionMemorySpace spa
       CPU::SafeWriteMemoryHalfWord(address, static_cast<u16>(value));
       break;
     case 4:
-      CPU::SafeWriteMemoryWord(address, static_cast<u32>(value));
+    {
+      const bool success = CPU::SafeWriteMemoryWord(address, static_cast<u32>(value));
+      if (address == 0x80341BE4u)
+      {
+        INFO_LOG("Ghoul Panic script diagnostic: write maincpu[0x{:08X}] = 0x{:08X} ({})",
+                 address, static_cast<u32>(value), success ? "OK" : "FAILED");
+      }
       break;
+    }
     case 8:
       CPU::SafeWriteMemoryWord(address, static_cast<u32>(value));
       CPU::SafeWriteMemoryWord(address + 4, static_cast<u32>(value >> 32));
