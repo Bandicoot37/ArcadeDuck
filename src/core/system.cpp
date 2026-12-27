@@ -2422,6 +2422,7 @@ void System::Execute()
 void System::FrameDone()
 {
   s_frame_number++;
+  Konami::ProcessGQFrame();
 
   // Vertex buffer is shared, need to flush what we have.
   g_gpu->FlushRender();
