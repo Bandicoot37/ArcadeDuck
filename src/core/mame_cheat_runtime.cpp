@@ -313,7 +313,18 @@ struct RuntimeEntry::Impl
 
       if (!output.output_name.empty() && output.argument_count == 1)
       {
-        Arcade::Output::SetValue(output.output_name, static_cast<s32>(output.arguments[0]), "MAME cheat XML");
+        const s32 output_value = static_cast<s32>(output.arguments[0]);
+        Arcade::Output::SetValue(output.output_name, output_value, "MAME cheat XML");
+
+        // Log the first publication of every XML-defined cabinet output. This distinguishes
+        // a script that is not running from memory addresses that are being read as zero.
+        if (std::find(logged_output_names.begin(), logged_output_names.end(), output.output_name) ==
+            logged_output_names.end())
+        {
+          logged_output_names.push_back(output.output_name);
+          INFO_LOG("MAME cheat XML published output '{}' value={} frame={} cheat='{}'.",
+                   output.output_name, output_value, manager->GetFrame(), source.description);
+        }
       }
       if (!output.format.empty())
         manager->AddOutput(std::move(output));
@@ -422,6 +433,7 @@ struct RuntimeEntry::Impl
   ExpressionSymbolTable symbols;
   std::array<std::optional<RuntimeScript>, static_cast<size_t>(ScriptState::Count)> scripts;
   std::vector<u64> temp_values;
+  std::vector<std::string> logged_output_names;
   u64 parameter_value;
   u64 argindex;
   ScriptState state = ScriptState::Off;
