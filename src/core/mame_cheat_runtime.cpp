@@ -292,7 +292,7 @@ struct RuntimeEntry::Impl
         {
           entry.condition_logged_true = true;
           INFO_LOG("MAME cheat XML output '{}' condition became TRUE at frame {} (condition='{}').",
-                   entry.output_name, manager->GetFrame(), entry.condition.GetSource());
+                   entry.output_name, manager->GetFrame(), entry.condition.GetOriginalString());
         }
         if (!result)
           continue;
