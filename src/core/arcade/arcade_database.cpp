@@ -900,6 +900,7 @@ bool ParseMedia(const ryml::ConstNodeRef& game_node, GameDefinition* game)
     if (!GetString(media_node, "role", &definition.role, true) || !GetString(media_node, "type", &type, true) ||
         !GetString(media_node, "name", &definition.name, true) ||
         !GetString(media_node, "sha1", &definition.sha1, true) ||
+        !GetString(media_node, "alternateSha1", &definition.alternate_sha1) ||
         !GetBool(media_node, "required", &definition.required) ||
         !GetBool(media_node, "readOnly", &definition.read_only) ||
         !GetBool(media_node, "companion", &definition.companion) ||
@@ -1742,7 +1743,9 @@ const GameDefinition* IdentifyGNetCHD(std::string_view path)
       continue;
 
     const MediaDefinition* const media = GetMediaByRole(game, "pccard:ata:0:hdd_001");
-    if (!media || media->type != MediaType::CHDHardDisk || !StringUtil::EqualNoCase(media->sha1, sha1))
+    if (!media || media->type != MediaType::CHDHardDisk ||
+        (!StringUtil::EqualNoCase(media->sha1, sha1) &&
+         !StringUtil::EqualNoCase(media->alternate_sha1, sha1)))
       continue;
 
     if (match)
