@@ -84,6 +84,7 @@ struct ScriptEntry
   std::string condition;
   std::string expression;
   std::string format;
+  std::string output_name; // Optional ArcadeDuck cabinet output published from the first argument.
   s32 line = 0;
   OutputAlignment alignment = OutputAlignment::Left;
   std::vector<OutputArgument> arguments;
@@ -102,6 +103,7 @@ struct Entry
   std::optional<Parameter> parameter;
   std::array<std::optional<Script>, static_cast<size_t>(ScriptState::Count)> scripts;
   u32 temp_variables = DEFAULT_TEMP_VARIABLES;
+  bool auto_start = false;
 
   const Script* GetScript(ScriptState state) const
   {

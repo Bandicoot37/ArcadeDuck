@@ -3,6 +3,8 @@
 
 #include "mame_cheat_runtime.h"
 
+#include "core/arcade/arcade_output.h"
+
 #include "cpu_core.h"
 
 #include "common/error.h"
@@ -138,6 +140,11 @@ struct RuntimeScriptEntry
   Expression condition;
   Expression expression;
   std::string format;
+  std::string output_name;
+  bool condition_logged_true = false;
+  bool condition_logged_error = false;
+  bool argument_logged_value = false;
+  bool argument_logged_error = false;
   s32 line = 0;
   OutputAlignment alignment = OutputAlignment::Left;
   std::vector<RuntimeOutputArgument> arguments;
@@ -163,6 +170,11 @@ struct RuntimeEntry::Impl
     : manager(manager_), source(source_), parameter_value(0), argindex(0)
   {
     Compile();
+    if (valid && source.auto_start)
+    {
+      SetState(ScriptState::Run);
+      INFO_LOG("MAME cheat '{}' auto-started at game startup.", source.description);
+    }
   }
 
   void Compile()
@@ -202,6 +214,7 @@ struct RuntimeEntry::Impl
         RuntimeScriptEntry runtime_entry(&symbols, manager->GetMemory());
         runtime_entry.type = source_entry.type;
         runtime_entry.format = source_entry.format;
+        runtime_entry.output_name = source_entry.output_name;
         runtime_entry.line = source_entry.line;
         runtime_entry.alignment = source_entry.alignment;
 
@@ -266,10 +279,25 @@ struct RuntimeEntry::Impl
       {
         Error error;
         u64 result = 0;
-        if (!entry.condition.Execute(&result, &error))
+        const bool condition_ok = entry.condition.Execute(&result, &error);
+        if (!condition_ok)
         {
           SetFirstError(&runtime_error, error);
+          if (entry.type == ScriptEntryType::Output && !entry.output_name.empty() &&
+              !entry.condition_logged_error)
+          {
+            entry.condition_logged_error = true;
+            WARNING_LOG("MAME cheat XML output '{}' condition evaluation failed at frame {}: '{}'.",
+                        entry.output_name, manager->GetFrame(), error.GetDescription());
+          }
           continue;
+        }
+        if (entry.type == ScriptEntryType::Output && !entry.output_name.empty() &&
+            !entry.condition_logged_true && result)
+        {
+          entry.condition_logged_true = true;
+          INFO_LOG("MAME cheat XML output '{}' condition became TRUE at frame {} (condition='{}').",
+                   entry.output_name, manager->GetFrame(), entry.condition.GetOriginalString());
         }
         if (!result)
           continue;
@@ -290,6 +318,7 @@ struct RuntimeEntry::Impl
 
       RuntimeOutput output;
       output.format = entry.format;
+      output.output_name = entry.output_name;
       output.line = entry.line;
       output.alignment = entry.alignment;
 
@@ -301,12 +330,42 @@ struct RuntimeEntry::Impl
           Error error;
           u64 value = 0;
           if (!argument.expression.Execute(&value, &error))
+          {
             SetFirstError(&runtime_error, error);
+            if (!entry.output_name.empty() && !entry.argument_logged_error)
+            {
+              entry.argument_logged_error = true;
+              WARNING_LOG("MAME cheat XML output '{}' argument evaluation failed at frame {}: '{}'.",
+                          entry.output_name, manager->GetFrame(), error.GetDescription());
+            }
+          }
+          else if (!entry.output_name.empty() && !entry.argument_logged_value)
+          {
+            entry.argument_logged_value = true;
+            INFO_LOG("MAME cheat XML output '{}' first argument value={} at frame {}.",
+                     entry.output_name, value, manager->GetFrame());
+          }
           output.arguments[output.argument_count++] = value;
         }
       }
 
-      manager->AddOutput(std::move(output));
+      if (!output.output_name.empty() && output.argument_count == 1)
+      {
+        const s32 output_value = static_cast<s32>(output.arguments[0]);
+        Arcade::Output::SetValue(output.output_name, output_value, "MAME cheat XML");
+
+        // Log the first publication of every XML-defined cabinet output. This distinguishes
+        // a script that is not running from memory addresses that are being read as zero.
+        if (std::find(logged_output_names.begin(), logged_output_names.end(), output.output_name) ==
+            logged_output_names.end())
+        {
+          logged_output_names.push_back(output.output_name);
+          INFO_LOG("MAME cheat XML published output '{}' value={} frame={} cheat='{}'.",
+                   output.output_name, output_value, manager->GetFrame(), source.description);
+        }
+      }
+      if (!output.format.empty())
+        manager->AddOutput(std::move(output));
       executed = true;
     }
 
@@ -412,11 +471,13 @@ struct RuntimeEntry::Impl
   ExpressionSymbolTable symbols;
   std::array<std::optional<RuntimeScript>, static_cast<size_t>(ScriptState::Count)> scripts;
   std::vector<u64> temp_values;
+  std::vector<std::string> logged_output_names;
   u64 parameter_value;
   u64 argindex;
   ScriptState state = ScriptState::Off;
   ActivationResult activation_result = ActivationResult::None;
   bool valid = false;
+  bool logged_run_start = false;
   std::string compile_error;
   std::string runtime_error;
 };
@@ -574,7 +635,17 @@ bool RuntimeEntry::SelectNextState()
 void RuntimeEntry::FrameUpdate()
 {
   if (m_impl->valid && m_impl->state == ScriptState::Run)
+  {
+    if (!m_impl->logged_run_start)
+    {
+      m_impl->logged_run_start = true;
+      const RuntimeScript* run_script = m_impl->GetScript(ScriptState::Run);
+      INFO_LOG("MAME cheat '{}' entered RUN state; run_entries={} enabled={}.",
+               m_impl->source.description, run_script ? run_script->entries.size() : 0,
+               m_impl->manager->IsEnabled());
+    }
     m_impl->ExecuteScript(ScriptState::Run);
+  }
 }
 
 void RuntimeEntry::ExecuteOffScript()

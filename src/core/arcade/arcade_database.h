@@ -140,6 +140,7 @@ struct MediaDefinition
   MediaType type = MediaType::Unknown;
   std::string name;
   std::string sha1;
+  std::string alternate_sha1;
   bool required = true;
   bool read_only = true;
   bool companion = true;

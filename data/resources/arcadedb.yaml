@@ -2736,7 +2736,7 @@ games:
       - { role: "bios", region: "maincpu", name: "420b03.27p", size: 0x80000, crc32: "0xaab391b1", sha1: "bf9dc7c0c8168c22a4be266fe6a66d3738df916b" }
 # Local test override: patched Crypt Killer CHD with shooting-flash call disabled.
     media:
-      - { role: "harddisk", type: "chd_hard_disk", name: "420uaa04", sha1: "927729e6936e0163910eb234531536200c0ebf96" }
+      - { role: "harddisk", type: "chd_hard_disk", name: "420uaa04", sha1: "67cb1418fc0de2a89fc61847dc9efb9f1bebb347", alternateSha1: "927729e6936e0163910eb234531536200c0ebf96" }
     persistentStorage:
       - { id: "eeprom", type: "eeprom_93c46_16", size: 0x80 }
 
