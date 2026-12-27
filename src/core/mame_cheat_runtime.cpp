@@ -3,6 +3,8 @@
 
 #include "mame_cheat_runtime.h"
 
+#include "core/arcade/arcade_output.h"
+
 #include "cpu_core.h"
 
 #include "common/error.h"
@@ -290,6 +292,7 @@ struct RuntimeEntry::Impl
 
       RuntimeOutput output;
       output.format = entry.format;
+      output.output_name = entry.output_name;
       output.line = entry.line;
       output.alignment = entry.alignment;
 
@@ -306,7 +309,12 @@ struct RuntimeEntry::Impl
         }
       }
 
-      manager->AddOutput(std::move(output));
+      if (!output.output_name.empty() && output.argument_count == 1)
+      {
+        Arcade::Output::SetValue(output.output_name, static_cast<s32>(output.arguments[0]), "MAME cheat XML");
+      }
+      if (!output.format.empty())
+        manager->AddOutput(std::move(output));
       executed = true;
     }
 
