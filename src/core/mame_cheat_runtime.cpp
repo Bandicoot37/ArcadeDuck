@@ -140,6 +140,7 @@ struct RuntimeScriptEntry
   Expression condition;
   Expression expression;
   std::string format;
+  std::string output_name;
   s32 line = 0;
   OutputAlignment alignment = OutputAlignment::Left;
   std::vector<RuntimeOutputArgument> arguments;
@@ -204,6 +205,7 @@ struct RuntimeEntry::Impl
         RuntimeScriptEntry runtime_entry(&symbols, manager->GetMemory());
         runtime_entry.type = source_entry.type;
         runtime_entry.format = source_entry.format;
+        runtime_entry.output_name = source_entry.output_name;
         runtime_entry.line = source_entry.line;
         runtime_entry.alignment = source_entry.alignment;
 
