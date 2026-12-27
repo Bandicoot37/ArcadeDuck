@@ -142,6 +142,10 @@ void SettingsWindow::addPages()
     m_arcade_controls_category_index = m_ui.settingsCategory->count();
     addWidget(createArcadeControlsPage(), tr("Controls"), QStringLiteral(":/icons/arcadeduck/controls.png"),
               tr("<strong>Controls</strong><hr>Configure input mappings for this game."));
+    addWidget(new GameScriptsWidget(this, m_game_serial, m_ui.settingsContainer), tr("Scripts"),
+              QStringLiteral(":/icons/arcadeduck/advanced.png"),
+              tr("<strong>Game Scripts</strong><hr>Manage scripts assigned exclusively to this arcade game. "
+                 "Execution is not yet available in this build."));
 
     const Arcade::Database::GameDefinition* const arcade_game = Arcade::Database::GetGame(m_game_serial);
     if (arcade_game && KonamiSystem573::GameHasMemoryCardReader(*arcade_game))
