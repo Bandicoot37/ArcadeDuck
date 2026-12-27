@@ -132,7 +132,8 @@ void GameScriptsWidget::addScript()
 
     auto* item = new QListWidgetItem(path, m_scripts);
     item->setFlags(item->flags() | Qt::ItemIsUserCheckable | Qt::ItemIsSelectable | Qt::ItemIsEnabled);
-    item->setCheckState(Qt::Unchecked);
+    // Newly added scripts are enabled immediately; otherwise the core skips the slot.
+    item->setCheckState(Qt::Checked);
   }
   saveScripts();
 }
