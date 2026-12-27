@@ -72,6 +72,8 @@ std::optional<GQLoadedContent> LoadGQContent(const char* archive_path, Error* er
 bool InitializeGQ(const BIOS::Image& bios, GQLoadedContent content, std::string_view persistence_directory,
                   Error* error);
 void ResetGQ();
+/// Updates Crypt Killer's cabinet outputs from its emulated main RAM once per guest frame.
+void ProcessGQFrame();
 void ShutdownGQ();
 bool IsGQActive();
 bool HasValidGQHardDiskContent();
