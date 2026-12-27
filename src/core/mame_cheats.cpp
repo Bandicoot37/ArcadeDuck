@@ -731,6 +731,20 @@ bool ParseCheat(const XMLNode& node, Entry* entry, Error* error, std::string_vie
   }
   entry->description = *description;
 
+  if (const std::string* auto_start = node.GetAttribute("autostart"))
+  {
+    if (*auto_start == "true" || *auto_start == "1")
+      entry->auto_start = true;
+    else if (*auto_start == "false" || *auto_start == "0")
+      entry->auto_start = false;
+    else
+    {
+      Error::SetStringFmt(error, "{}({}): invalid 'autostart' value '{}'; expected true or false",
+                          filename, node.line, *auto_start);
+      return false;
+    }
+  }
+
   if (!ParseU32Attribute(node, "tempvariables", DEFAULT_TEMP_VARIABLES, &entry->temp_variables, error, filename) ||
       entry->temp_variables == 0)
   {
