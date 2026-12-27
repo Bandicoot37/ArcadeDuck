@@ -4410,6 +4410,11 @@ void System::LoadMAMECheats()
   // Per-game Lua support, first compatibility target: the safe, declarative memory-patch
   // subset used by the supplied Ghoul Panic no-flash script. We deliberately reject general
   // Lua instead of pretending to execute arbitrary Lua without an interpreter.
+  if (!s_game_settings_interface)
+    WARNING_LOG("Per-game script diagnostic: no game-settings interface is active for '{}'.", arcade_game->id);
+  else
+    INFO_LOG("Per-game script diagnostic: scanning enabled script slots for '{}'.", arcade_game->id);
+
   if (s_game_settings_interface)
   {
     const std::regex read_pattern(R"(read_u32\s*\(\s*0x([0-9a-fA-F]+)\s*\)\s*==\s*0x([0-9a-fA-F]+))");
@@ -4420,10 +4425,17 @@ void System::LoadMAMECheats()
       const std::string path_key = fmt::format("Script{}Path", script_index);
       const std::string enabled_key = fmt::format("Script{}Enabled", script_index);
       std::string script_path;
-      if (!s_game_settings_interface->GetBoolValue("Scripts", enabled_key.c_str(), false) ||
-          !s_game_settings_interface->GetStringValue("Scripts", path_key.c_str(), &script_path) ||
-          script_path.empty())
+      const bool script_enabled = s_game_settings_interface->GetBoolValue("Scripts", enabled_key.c_str(), false);
+      const bool has_script_path =
+        s_game_settings_interface->GetStringValue("Scripts", path_key.c_str(), &script_path) && !script_path.empty();
+      if (!script_enabled || !has_script_path)
+      {
+        if (script_enabled)
+          WARNING_LOG("Per-game script diagnostic: slot {} is enabled but has no saved path.", script_index);
         continue;
+      }
+
+      INFO_LOG("Per-game script diagnostic: slot {} enabled, path='{}'.", script_index, script_path);
 
       std::ifstream script_file(script_path, std::ios::binary);
       if (!script_file)
