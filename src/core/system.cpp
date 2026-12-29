@@ -1676,6 +1676,9 @@ void System::ResetSystem()
   if (KonamiTwinkle::IsActive())
     KonamiTwinkle::Reset();
 
+  if (s_mame_cheat_runtime && Host::GetBoolSettingValue("Game", "EnableCheatAutostart", false))
+    s_mame_cheat_runtime->ReapplyAutoStartEntries();
+
   // Reset boot mode/reload BIOS if needed.
   const BootMode new_boot_mode =
     g_settings.bios_patch_fast_boot ? BootMode::FastBoot : BootMode::FullBoot;
@@ -2119,6 +2122,10 @@ bool System::BootSystem(SystemBootParameters parameters, Error* error)
 
   InternalReset();
 
+  // Activate persistent XML cheats only after the hardware and board handler are initialized.
+  if (s_mame_cheat_runtime && Host::GetBoolSettingValue("Game", "EnableCheatAutostart", false))
+    s_mame_cheat_runtime->ActivateAutoStartEntries();
+
   // Texture replacement preloading.
   // TODO: Move this and everything else below OnSystemStarted().
   TextureReplacements::SetGameID(s_running_game_serial);
@@ -2302,7 +2309,7 @@ void System::DestroySystem()
   s_cpu_thread_usage = {};
 
   ClearMemorySaveStates();
-  ClearMAMECheats(false);
+  ClearMAMECheats(true);
 
   TextureReplacements::Shutdown();
 
@@ -2451,6 +2458,8 @@ void System::FrameDone()
       std::memcpy(Bus::g_ram, preserved_ram.data(), preserved_ram.size());
 
     NamcoSystem12::EndMainBoardReset();
+    if (s_mame_cheat_runtime && Host::GetBoolSettingValue("Game", "EnableCheatAutostart", false))
+      s_mame_cheat_runtime->ReapplyAutoStartEntries();
     ResetPerformanceCounters();
     ResetThrottler();
     InterruptExecution();
@@ -2461,6 +2470,8 @@ void System::FrameDone()
     INFO_LOG("Namco System 11 full board reset requested by C76.");
     InternalReset();
     NamcoSystem11::EndMainBoardReset();
+    if (s_mame_cheat_runtime && Host::GetBoolSettingValue("Game", "EnableCheatAutostart", false))
+      s_mame_cheat_runtime->ReapplyAutoStartEntries();
     ResetPerformanceCounters();
     ResetThrottler();
     InterruptExecution();
@@ -2473,6 +2484,8 @@ void System::FrameDone()
     SonyZN::PrepareForTimingEpochReset();
     InternalReset();
     SonyZN::EndMainBoardReset();
+    if (s_mame_cheat_runtime && Host::GetBoolSettingValue("Game", "EnableCheatAutostart", false))
+      s_mame_cheat_runtime->ReapplyAutoStartEntries();
     ResetPerformanceCounters();
     ResetThrottler();
     InterruptExecution();
@@ -4249,6 +4262,9 @@ void System::UpdateRunningGame(const std::string_view path, CDImage* image, bool
 
   ClearMAMECheats(!booting);
   LoadMAMECheats();
+  if (!booting && s_state == State::Running && s_mame_cheat_runtime &&
+      Host::GetBoolSettingValue("Game", "EnableCheatAutostart", false))
+    s_mame_cheat_runtime->ActivateAutoStartEntries();
 
   if (s_running_game_serial != prev_serial)
     UpdateSessionTime(prev_serial);
