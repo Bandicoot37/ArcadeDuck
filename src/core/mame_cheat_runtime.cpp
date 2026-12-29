@@ -3,6 +3,8 @@
 
 #include "mame_cheat_runtime.h"
 
+#include "core/arcade/arcade_output.h"
+
 #include "cpu_core.h"
 
 #include "common/error.h"
