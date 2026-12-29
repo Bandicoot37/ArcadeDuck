@@ -109,6 +109,8 @@ ArcadeDuck/
 
 With a game running, open **Cheats > Cheat Manager** in the normal Qt interface or **Cheat List** from the fullscreen/pause menu. Clone sets can fall back to their parent's cheat definition when an exact set definition is unavailable.
 
+MAME cheat XML can also publish a named cabinet output with `<output name="p1_ammo"><argument>ammo_expression</argument></output>`. These values are fallback outputs only: hardware-derived ArcadeDuck outputs always take precedence when the same output name is published natively. Cheat cleanup clears only values owned by that cheat runtime, leaving native outputs untouched.
+
 Legacy `.cht`/GameShark-style cheat files and the old Cheat Code Editor are no longer supported. Memory Scanner and Memory Watch remain separate features.
 
 See the [MAME Cheats guide](https://stilljc.github.io/ArcadeDuck-Site/docs/cheats/) for setup, supported MAME cheat features, lookup behavior, and troubleshooting.
