@@ -3,6 +3,8 @@
 
 #include "mame_cheat_runtime.h"
 
+#include "core/arcade/arcade_output.h"
+
 #include "cpu_core.h"
 
 #include "common/error.h"
@@ -117,6 +119,7 @@ struct RuntimeScriptEntry
   Expression condition;
   Expression expression;
   std::string format;
+  std::string output_name;
   s32 line = 0;
   OutputAlignment alignment = OutputAlignment::Left;
   std::vector<RuntimeOutputArgument> arguments;
@@ -142,6 +145,16 @@ struct RuntimeEntry::Impl
     : manager(manager_), source(source_), parameter_value(0), argindex(0)
   {
     Compile();
+  }
+
+  ~Impl()
+  {
+    Arcade::Output::ClearCheatValues(this, true);
+  }
+
+  void ClearOwnedOutputs()
+  {
+    Arcade::Output::ClearCheatValues(this);
   }
 
   void Compile()
@@ -181,6 +194,7 @@ struct RuntimeEntry::Impl
         RuntimeScriptEntry runtime_entry(&symbols, manager->GetMemory());
         runtime_entry.type = source_entry.type;
         runtime_entry.format = source_entry.format;
+        runtime_entry.output_name = source_entry.output_name;
         runtime_entry.line = source_entry.line;
         runtime_entry.alignment = source_entry.alignment;
 
@@ -269,6 +283,7 @@ struct RuntimeEntry::Impl
 
       RuntimeOutput output;
       output.format = entry.format;
+      output.output_name = entry.output_name;
       output.line = entry.line;
       output.alignment = entry.alignment;
 
@@ -285,7 +300,11 @@ struct RuntimeEntry::Impl
         }
       }
 
-      manager->AddOutput(std::move(output));
+      if (!output.output_name.empty() && output.argument_count == 1)
+        Arcade::Output::SetCheatValue(output.output_name, static_cast<s32>(output.arguments[0]), this);
+
+      if (!output.format.empty())
+        manager->AddOutput(std::move(output));
       executed = true;
     }
 
@@ -380,7 +399,10 @@ struct RuntimeEntry::Impl
     state = new_state;
     activation_result = ActivationResult::None;
     if (new_state == ScriptState::Off)
+    {
       ExecuteScript(ScriptState::Off);
+      ClearOwnedOutputs();
+    }
     else if (new_state == ScriptState::On || new_state == ScriptState::Run)
       ExecuteScript(ScriptState::On);
     return true;
@@ -559,6 +581,7 @@ void RuntimeEntry::FrameUpdate()
 void RuntimeEntry::ExecuteOffScript()
 {
   m_impl->ExecuteScript(ScriptState::Off);
+  m_impl->ClearOwnedOutputs();
 }
 
 void RuntimeEntry::ExecuteOnScript()
@@ -580,6 +603,8 @@ void RuntimeList::Initialize(const List& list, const ExpressionMemoryAccess* mem
 
 void RuntimeList::Clear()
 {
+  for (const std::unique_ptr<RuntimeEntry>& entry : m_entries)
+    entry->m_impl->ClearOwnedOutputs();
   m_entries.clear();
   m_outputs.clear();
   m_memory = nullptr;
@@ -599,6 +624,8 @@ void RuntimeList::SetEnabled(bool enabled)
     {
       if (entry->GetState() == ScriptState::Run)
         entry->ExecuteOffScript();
+      else
+        entry->m_impl->ClearOwnedOutputs();
     }
     m_enabled = false;
   }
