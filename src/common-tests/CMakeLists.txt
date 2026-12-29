@@ -5,6 +5,7 @@ add_executable(common-tests
   path_tests.cpp
   rectangle_tests.cpp
   string_tests.cpp
+  mame_cheats_tests.cpp
 )
 
-target_link_libraries(common-tests PRIVATE common gtest gtest_main)
+target_link_libraries(common-tests PRIVATE core common gtest gtest_main)
